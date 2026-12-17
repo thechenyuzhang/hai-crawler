@@ -1,22 +1,25 @@
-# What do journaling prompts ask people to do?
+# Whose idea of reflection appears in a journaling dataset?
 
-“Describe a moment you handled differently this week” asks for a specific memory. “What will you try tomorrow?” asks for a plan. Both could appear on a page about reflection, yet they invite different kinds of thinking. These invented prompts illustrate why this project looks at verbs and time horizons as well as topics.
+**CSSSA 2025 · Poster track**
 
-## Why collect the surrounding context?
+Chenyu Zhang and Xingyu Li · *Building Research-Ready Textual Datasets at Scale: An LLM Case Study on Mindfulness Prompts*
 
-I built this pipeline as a research assistant at Stanford HAI when asked to collect journaling prompts. A manual list could have answered the immediate request, but it would have made it difficult to revisit the source of a particular question or explain why one kind of reflection dominated. Keeping the prompt and its source together made those follow-up questions possible.
+At Stanford HAI, I was asked to collect journaling prompts. As a research assistant, I built a pipeline to extract them from web pages and preserve each prompt's source. The decision to keep that extra field changed what I could ask about the collection.
 
-## From pages to an analysis corpus
+**Ten hostnames account for 9,648 of the 54,251 filtered rows, or 17.8%.** A collection can contain tens of thousands of prompts and still give a small number of publishers considerable influence over which themes appear common.
 
-The [extractor](firecrawl_prompt_extractor.py) collects candidate prompts. [Metadata enrichment](extract_meta_data.py) connects rows to their source. The [analysis code](data_analysis.py) explores recurring patterns. A reader can inspect the saved tables without repeating collection or requesting model annotations.
+## What counts as one source?
 
-| Snapshot | Prompt rows | Distinct nonempty source URL strings |
-|---|---:|---:|
-| Enriched | 64,215 | 2,081 |
-| Filtered | 54,251 | 1,830 |
-| Difference | 9,964 | 251 |
+Consider two invented prompts. “Describe a moment you handled differently this week” asks for a memory. “What will you try tomorrow?” asks for a plan. A single site could publish hundreds of variations on the first question and shift the apparent balance between recollection and planning.
 
-The filtered file contains about 84.5% as many rows as the enriched file. These totals describe the two snapshots. Explaining each exclusion requires a row-level comparison with the filtering rules.
+| Saved table | Prompt rows | Distinct source URLs | Distinct hostnames |
+|---|---:|---:|---:|
+| Enriched | 64,215 | 2,081 | 1,223 |
+| Filtered | 54,251 | 1,830 | 1,087 |
+
+The filtered table contains 9,964 fewer rows and 251 fewer URL strings. Explaining each difference requires matching records across the two files. A hostname can host many authors, and one publisher can use several hostnames.
+
+[Candidate extraction](firecrawl_prompt_extractor.py) → [Source enrichment](extract_meta_data.py) → [Exploratory analysis](data_analysis.py)
 
 ## How to interpret a cluster
 
@@ -24,9 +27,10 @@ The [archived cluster shares](analysis_outputs/cluster_shares.txt) report ten gr
 
 ![Two-dimensional view of the archived prompt collection](analysis_outputs/tsne_visualization.png)
 
-A dense part of the plot can reflect similar wording from a prolific site. A URL can also represent a mirror, a repeated template or another page by the same author. Counting each prompt equally gives more weight to sites that supply long lists.
+I would repeat the summary with equal weight per hostname and compare the ranking of themes. If it changes, I would inspect near-duplicates within and across sites. The collection describes prompts available online. How often people use them and whether they help are separate research questions.
 
-## Reproduce the file counts
+<details>
+<summary>Reproduce the source counts without collecting new data</summary>
 
 ```sh
 python3 count_corpus.py
@@ -34,7 +38,23 @@ python3 count_corpus.py
 
 The [counter](count_corpus.py) uses the CSV parser so quoted line breaks stay inside a row. It trims surrounding spaces in the source field and counts distinct nonempty strings. It sends no text to external services.
 
-A useful follow-up would compare the observed distribution with one that gives each source domain equal weight, then inspect near-duplicate prompts across domains. That would help separate widely shared themes from the editorial preferences of a few sites. The archive describes available prompts, with no evidence about how often people use them or whether they help.
+The following extension uses the parsed hostname, retaining distinct subdomains. It prints only aggregate counts.
+
+```sh
+python3 - <<'PY'
+import csv
+from collections import Counter
+from urllib.parse import urlsplit
+
+for name in ("enriched_prompts.csv", "filtered_enriched_prompts.csv"):
+    with open(name, encoding="utf-8-sig", newline="") as stream:
+        hosts = Counter(urlsplit(row["source url"].strip()).hostname
+                        for row in csv.DictReader(stream) if row["source url"].strip())
+    print(name, len(hosts), sum(count for _, count in hosts.most_common(10)))
+PY
+```
+
+</details>
 
 [Curation notes (archive)](https://github.com/thechenyuzhang/hai-crawler/blob/a35d972673249f59b5f2270e97d956637defe398/README.md)
 
